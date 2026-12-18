@@ -1,0 +1,2343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>键刃防线 Keyblade Protocol — 中/英/代码 无尽打字肉鸽</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --bg-panel: rgba(13, 19, 34, 0.88);
+    --bg-card: #11192c;
+    --border: rgba(56, 189, 248, 0.22);
+    --border-strong: rgba(56, 189, 248, 0.55);
+    --cyan: #22d3ee;
+    --emerald: #34d399;
+    --amber: #fbbf24;
+    --rose: #fb7185;
+    --violet: #a78bfa;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    user-select: none;
+  }
+
+  #app {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    position: relative;
+  }
+
+  /* Top HUD */
+  .hud {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 14px;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(8px);
+    z-index: 20;
+    flex-wrap: wrap;
+  }
+
+  .hud-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    font-size: 15px;
+    color: var(--cyan);
+  }
+
+  .brand-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--cyan);
+    box-shadow: 0 0 10px var(--cyan);
+  }
+
+  .stat-pill {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    background: rgba(15, 23, 42, 0.75);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 8px;
+    padding: 4px 9px;
+    font-size: 12px;
+  }
+
+  .stat-label {
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .stat-val {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 13px;
+    color: var(--text);
+  }
+
+  .stat-val.cyan { color: var(--cyan); }
+  .stat-val.amber { color: var(--amber); }
+  .stat-val.emerald { color: var(--emerald); }
+  .stat-val.rose { color: var(--rose); }
+
+  .hp-bar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .hp-pip {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    background: var(--emerald);
+    box-shadow: 0 0 6px rgba(52, 211, 153, 0.6);
+    transition: all 0.2s ease;
+  }
+
+  .hp-pip.lost {
+    background: rgba(148, 163, 184, 0.2);
+    box-shadow: none;
+  }
+
+  .icon-btn {
+    background: rgba(30, 41, 59, 0.8);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .icon-btn:hover {
+    border-color: var(--cyan);
+    color: var(--cyan);
+    background: rgba(34, 211, 238, 0.1);
+  }
+
+  .icon-btn.active {
+    border-color: var(--cyan);
+    background: rgba(34, 211, 238, 0.18);
+    color: var(--cyan);
+  }
+
+  /* Arena Canvas Container */
+  .arena-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    min-height: 240px;
+    cursor: text;
+  }
+
+  #gameCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Floating Wave / Upgrade Banner */
+  .wave-banner {
+    position: absolute;
+    top: 18%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.92);
+    background: rgba(7, 11, 20, 0.9);
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 0 32px rgba(34, 211, 238, 0.25);
+    padding: 12px 26px;
+    border-radius: 14px;
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.28s ease, transform 0.28s ease;
+    z-index: 15;
+  }
+
+  .wave-banner.show {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  .wave-banner-title {
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--cyan);
+    letter-spacing: 1px;
+  }
+
+  .wave-banner-sub {
+    margin-top: 4px;
+    font-size: 13px;
+    color: var(--amber);
+  }
+
+  /* Active Perks Strip */
+  .perks-strip {
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    pointer-events: none;
+    z-index: 12;
+    max-width: 70%;
+  }
+
+  .perk-badge {
+    background: rgba(13, 19, 34, 0.8);
+    border: 1px solid rgba(167, 139, 250, 0.4);
+    color: var(--violet);
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-weight: 600;
+  }
+
+  /* Bottom Input Deck */
+  .deck {
+    background: var(--bg-panel);
+    border-top: 1px solid var(--border);
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    z-index: 20;
+    flex-wrap: wrap;
+  }
+
+  .emp-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .emp-btn {
+    position: relative;
+    overflow: hidden;
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    color: var(--muted);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    min-width: 112px;
+    text-align: center;
+    transition: all 0.2s ease;
+  }
+
+  .emp-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    background: linear-gradient(90deg, rgba(34, 211, 238, 0.25), rgba(167, 139, 250, 0.45));
+    transition: width 0.2s ease;
+    pointer-events: none;
+  }
+
+  .emp-btn.ready {
+    border-color: var(--amber);
+    color: var(--amber);
+    box-shadow: 0 0 16px rgba(251, 191, 36, 0.35);
+    animation: pulseEmp 1.4s infinite;
+  }
+
+  .emp-label {
+    position: relative;
+    z-index: 2;
+  }
+
+  @keyframes pulseEmp {
+    0%, 100% { box-shadow: 0 0 10px rgba(251, 191, 36, 0.28); }
+    50% { box-shadow: 0 0 22px rgba(251, 191, 36, 0.65); }
+  }
+
+  .input-box-wrap {
+    flex: 1;
+    min-width: 200px;
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  #typeInput {
+    width: 100%;
+    background: rgba(7, 11, 20, 0.92);
+    border: 2px solid var(--border-strong);
+    border-radius: 10px;
+    padding: 10px 92px 10px 14px;
+    color: #fff;
+    font-family: var(--font-mono);
+    font-size: 16px;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  #typeInput:focus {
+    border-color: var(--cyan);
+    box-shadow: 0 0 18px rgba(34, 211, 238, 0.22);
+  }
+
+  #typeInput.error-flash {
+    border-color: var(--rose);
+    box-shadow: 0 0 18px rgba(251, 113, 133, 0.4);
+  }
+
+  #typeInput.locked {
+    border-color: var(--emerald);
+    box-shadow: 0 0 18px rgba(52, 211, 153, 0.28);
+  }
+
+  .input-status {
+    position: absolute;
+    right: 10px;
+    font-size: 11px;
+    font-family: var(--font-mono);
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: rgba(30, 41, 59, 0.9);
+    color: var(--muted);
+    pointer-events: none;
+  }
+
+  .input-status.ime {
+    color: var(--amber);
+    border: 1px solid rgba(251, 191, 36, 0.4);
+  }
+
+  .input-status.locked {
+    color: var(--emerald);
+    border: 1px solid rgba(52, 211, 153, 0.4);
+  }
+
+  .deck-hint {
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .kbd {
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(30, 41, 59, 0.95);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text);
+  }
+
+  /* Modals / Overlays */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(4, 7, 15, 0.84);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 40;
+    overflow-y: auto;
+  }
+
+  .overlay.hidden {
+    display: none;
+  }
+
+  .modal {
+    width: 100%;
+    max-width: 680px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
+    padding: 22px 24px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+    max-height: 92vh;
+    overflow-y: auto;
+  }
+
+  .modal-title {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--cyan);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .modal-sub {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 16px;
+    line-height: 1.5;
+  }
+
+  .section-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    margin: 14px 0 8px;
+  }
+
+  .pill-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+    gap: 8px;
+  }
+
+  .mode-card {
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 12px;
+    padding: 10px 12px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-align: left;
+  }
+
+  .mode-card:hover {
+    border-color: var(--cyan);
+    transform: translateY(-1px);
+  }
+
+  .mode-card.selected {
+    border-color: var(--cyan);
+    background: rgba(34, 211, 238, 0.12);
+    box-shadow: 0 0 16px rgba(34, 211, 238, 0.16);
+  }
+
+  .mode-card-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .mode-card-desc {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 3px;
+    line-height: 1.35;
+  }
+
+  .primary-btn {
+    width: 100%;
+    margin-top: 18px;
+    background: linear-gradient(135deg, #06b6d4, #2563eb);
+    border: none;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 700;
+    padding: 12px 18px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: transform 0.12s ease, filter 0.15s ease;
+  }
+
+  .primary-btn:hover {
+    filter: brightness(1.1);
+    transform: translateY(-1px);
+  }
+
+  .secondary-btn {
+    background: rgba(30, 41, 59, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 9px 14px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .secondary-btn:hover {
+    border-color: var(--cyan);
+    color: var(--cyan);
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+  }
+
+  /* Upgrade Cards */
+  .upgrade-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  .upgrade-card {
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid rgba(167, 139, 250, 0.35);
+    border-radius: 14px;
+    padding: 14px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    text-align: left;
+  }
+
+  .upgrade-card:hover {
+    border-color: var(--cyan);
+    background: rgba(34, 211, 238, 0.1);
+    transform: translateY(-3px);
+    box-shadow: 0 8px 24px rgba(34, 211, 238, 0.18);
+  }
+
+  .upgrade-key {
+    display: inline-block;
+    align-self: flex-start;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: rgba(167, 139, 250, 0.18);
+    color: var(--violet);
+    font-weight: 700;
+  }
+
+  .upgrade-name {
+    font-size: 15px;
+    font-weight: 700;
+    color: #fff;
+  }
+
+  .upgrade-desc {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+
+  /* Stats Summary Grid */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 10px;
+    margin: 14px 0;
+  }
+
+  .summary-box {
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 10px;
+    padding: 10px;
+    text-align: center;
+  }
+
+  .summary-num {
+    font-family: var(--font-mono);
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--cyan);
+  }
+
+  .summary-lbl {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+
+  .weak-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  .weak-chip {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    background: rgba(251, 113, 133, 0.14);
+    border: 1px solid rgba(251, 113, 133, 0.35);
+    color: var(--rose);
+    padding: 3px 8px;
+    border-radius: 6px;
+  }
+
+  textarea.custom-input {
+    width: 100%;
+    height: 150px;
+    background: rgba(7, 11, 20, 0.95);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    padding: 10px 12px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 16px;
+    resize: vertical;
+    outline: none;
+  }
+
+  .toast {
+    position: fixed;
+    top: 58px;
+    right: 16px;
+    background: rgba(15, 23, 42, 0.95);
+    border: 1px solid var(--cyan);
+    color: var(--cyan);
+    padding: 8px 14px;
+    border-radius: 10px;
+    font-size: 12px;
+    z-index: 60;
+    opacity: 0;
+    transform: translateY(-8px);
+    transition: all 0.22s ease;
+    pointer-events: none;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  @media (max-width: 640px) {
+    .hud { padding: 6px 10px; gap: 6px; }
+    .deck { padding: 8px 10px; }
+    .deck-hint { display: none; }
+    .modal { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- Top HUD -->
+  <header class="hud">
+    <div class="hud-group">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>键刃防线</span>
+      </div>
+      <div class="stat-pill">
+        <span class="stat-label">波次</span>
+        <span class="stat-val cyan" id="hudWave">1</span>
+      </div>
+      <div class="stat-pill">
+        <span class="stat-label">得分</span>
+        <span class="stat-val amber" id="hudScore">0</span>
+      </div>
+      <div class="stat-pill">
+        <span class="stat-label">连击</span>
+        <span class="stat-val emerald" id="hudCombo">0</span>
+      </div>
+      <div class="stat-pill">
+        <span class="stat-label">速度</span>
+        <span class="stat-val" id="hudSpeed">0 字/分</span>
+      </div>
+      <div class="stat-pill">
+        <span class="stat-label">准确率</span>
+        <span class="stat-val" id="hudAcc">100%</span>
+      </div>
+    </div>
+
+    <div class="hud-group">
+      <div class="stat-pill" title="护盾值">
+        <span class="stat-label">护盾</span>
+        <div class="hp-bar" id="hudHp"></div>
+      </div>
+      <button class="icon-btn" id="btnModeTag" title="当前题库模式">波次混战</button>
+      <button class="icon-btn" id="btnPause">暂停</button>
+      <button class="icon-btn" id="btnSound">音效: 开</button>
+      <button class="icon-btn" id="btnCustom">自定义词库</button>
+      <button class="icon-btn" id="btnMenu">主菜单</button>
+    </div>
+  </header>
+
+  <!-- Main Canvas Arena -->
+  <main class="arena-wrap" id="arenaWrap">
+    <canvas id="gameCanvas"></canvas>
+    <div class="perks-strip" id="perksStrip"></div>
+    <div class="wave-banner" id="waveBanner">
+      <div class="wave-banner-title" id="waveBannerTitle">WAVE 1</div>
+      <div class="wave-banner-sub" id="waveBannerSub">准备就绪</div>
+    </div>
+  </main>
+
+  <!-- Bottom Typing Deck -->
+  <footer class="deck">
+    <div class="emp-wrap">
+      <button class="emp-btn" id="btnEmp" title="满充能时按 Tab 或点击释放 EMP 冲击波">
+        <div class="emp-fill" id="empFill"></div>
+        <span class="emp-label" id="empLabel">EMP 0%</span>
+      </button>
+    </div>
+
+    <div class="input-box-wrap">
+      <input
+        type="text"
+        id="typeInput"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck="false"
+        placeholder="直接输入屏幕上的词条或代码即可开火..."
+      />
+      <span class="input-status" id="inputStatus">待机</span>
+    </div>
+
+    <div class="deck-hint">
+      <span><span class="kbd">Esc</span> 清空重锁</span>
+      <span><span class="kbd">Tab</span> 释放EMP</span>
+    </div>
+  </footer>
+
+  <!-- Start Menu Modal -->
+  <div class="overlay" id="menuOverlay">
+    <div class="modal">
+      <div class="modal-title">
+        <span>键刃防线 · Keyblade Protocol</span>
+        <span style="font-size:12px;color:var(--amber);font-family:var(--font-mono);" id="menuBest">最高分: 0</span>
+      </div>
+      <div class="modal-sub">
+        纯离线单文件网页打字肉鸽。每波结束后三选一强化模块，每 5 波迎战多段护盾 Boss。支持中文输入法（自动识别拼写态）、英文与真实代码片段。
+      </div>
+
+      <div class="section-label">1. 选择打字题库</div>
+      <div class="pill-grid" id="bankSelector">
+        <div class="mode-card selected" data-bank="mixed">
+          <div class="mode-card-title">波次混战 (全能)</div>
+          <div class="mode-card-desc">按波次轮换 英文 → 代码 → 中文，切换输入法不手忙脚乱</div>
+        </div>
+        <div class="mode-card" data-bank="cn">
+          <div class="mode-card-title">中文专精</div>
+          <div class="mode-card-desc">高频词汇、四字成语、科技短语与实用短句</div>
+        </div>
+        <div class="mode-card" data-bank="en">
+          <div class="mode-card-title">英文专精</div>
+          <div class="mode-card-desc">高频词、工程术语与流畅短语阶梯进阶</div>
+        </div>
+        <div class="mode-card" data-bank="code">
+          <div class="mode-card-title">代码专精</div>
+          <div class="mode-card-desc">Python / JS / C++ / SQL / Git 真实语法与符号</div>
+        </div>
+        <div class="mode-card" data-bank="custom">
+          <div class="mode-card-title">自定义词库</div>
+          <div class="mode-card-desc">导入你自己的单词、术语或代码片段循环练习</div>
+        </div>
+      </div>
+
+      <div class="section-label">2. 选择游玩模式</div>
+      <div class="pill-grid" id="playModeSelector">
+        <div class="mode-card selected" data-playmode="arcade">
+          <div class="mode-card-title">无尽肉鸽</div>
+          <div class="mode-card-desc">护盾生命 + 升级三选一 + Boss 战 + 难度无限递进</div>
+        </div>
+        <div class="mode-card" data-playmode="zen">
+          <div class="mode-card-title">禅意无尽</div>
+          <div class="mode-card-desc">不掉血、无压力，专注练节奏、手感与打字速度</div>
+        </div>
+      </div>
+
+      <div class="section-label">3. 初始速度</div>
+      <div class="pill-grid" id="diffSelector">
+        <div class="mode-card" data-diff="relaxed">
+          <div class="mode-card-title">轻松热身</div>
+          <div class="mode-card-desc">下落较慢，适合熟悉键位或练生僻符号</div>
+        </div>
+        <div class="mode-card selected" data-diff="normal">
+          <div class="mode-card-title">标准节奏</div>
+          <div class="mode-card-desc">循序渐进，兼顾手感与挑战</div>
+        </div>
+        <div class="mode-card" data-diff="turbo">
+          <div class="mode-card-title">极速狂飙</div>
+          <div class="mode-card-desc">高速刷怪，适合冲刺高连击与极限手速</div>
+        </div>
+      </div>
+
+      <button class="primary-btn" id="btnStartGame">开始作战</button>
+    </div>
+  </div>
+
+  <!-- Roguelite Upgrade Modal -->
+  <div class="overlay hidden" id="upgradeOverlay">
+    <div class="modal">
+      <div class="modal-title">
+        <span>波次肃清 · 选择强化模块</span>
+        <span style="font-size:12px;color:var(--emerald);" id="upgradeWaveInfo">Wave 1 完成</span>
+      </div>
+      <div class="modal-sub">点击卡片（或等待片刻后按数字键 1 / 2 / 3）装配强化，继续下一波无尽防线。</div>
+      <div class="upgrade-grid" id="upgradeGrid"></div>
+    </div>
+  </div>
+
+  <!-- Game Over Modal -->
+  <div class="overlay hidden" id="gameOverOverlay">
+    <div class="modal">
+      <div class="modal-title">
+        <span style="color:var(--rose);">防线失守 · 战报统计</span>
+        <span style="font-size:12px;color:var(--amber);font-family:var(--font-mono);" id="goBestBadge"></span>
+      </div>
+      <div class="summary-grid">
+        <div class="summary-box">
+          <div class="summary-num" id="goScore">0</div>
+          <div class="summary-lbl">最终得分</div>
+        </div>
+        <div class="summary-box">
+          <div class="summary-num" id="goWave">1</div>
+          <div class="summary-lbl">到达波次</div>
+        </div>
+        <div class="summary-box">
+          <div class="summary-num" id="goSpeed">0</div>
+          <div class="summary-lbl">平均速度 (字/分)</div>
+        </div>
+        <div class="summary-box">
+          <div class="summary-num" id="goAcc">100%</div>
+          <div class="summary-lbl">准确率</div>
+        </div>
+        <div class="summary-box">
+          <div class="summary-num" id="goCombo">0</div>
+          <div class="summary-lbl">最高连击</div>
+        </div>
+        <div class="summary-box">
+          <div class="summary-num" id="goKills">0</div>
+          <div class="summary-lbl">击毁目标</div>
+        </div>
+      </div>
+
+      <div class="section-label">本局易错词条 / 重点复盘</div>
+      <div class="weak-list" id="goWeakList"></div>
+
+      <div class="btn-row">
+        <button class="primary-btn" style="flex:1;margin-top:0;" id="btnRestart">再来一局</button>
+        <button class="secondary-btn" id="btnBackMenu">返回主菜单</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Word Bank Modal -->
+  <div class="overlay hidden" id="customOverlay">
+    <div class="modal">
+      <div class="modal-title">
+        <span>自定义词库</span>
+        <button class="secondary-btn" id="btnCloseCustom" style="padding:4px 10px;font-size:12px;">关闭</button>
+      </div>
+      <div class="modal-sub">
+        每行输入一个词条、英文单词或代码片段（自动保存在本机浏览器）。保存后在主菜单选择“自定义词库”即可专门练习。
+      </div>
+      <textarea class="custom-input" id="customTextarea" placeholder="例如：&#10;std::unordered_map&#10;async/await&#10;数据结构与算法&#10;SELECT COUNT(*) FROM logs"></textarea>
+      <div class="btn-row">
+        <button class="primary-btn" style="flex:1;margin-top:0;" id="btnSaveCustom">保存并使用自定义词库</button>
+        <button class="secondary-btn" id="btnLoadSampleCustom">填入示例</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ===================== WORD BANKS =====================
+  const BANKS = {
+    cn: {
+      tier1: [
+        '键盘', '代码', '算法', '函数', '变量', '数组', '指针', '线程', '网络', '内存',
+        '系统', '终端', '窗口', '文件', '目录', '编译', '调试', '运行', '输出', '输入',
+        '速度', '节奏', '专注', '思维', '逻辑', '结构', '模块', '接口', '框架', '引擎',
+        '星辰', '闪电', '护盾', '能量', '脉冲', '激光', '风暴', '核心', '矩阵', '量子',
+        '效率', '习惯', '练习', '突破', '坚持', '思考', '探索', '创造', '记录', '检索',
+        '咖啡', '清晨', '夜晚', '灵感', '音乐', '宇宙', '海洋', '山峰', '微风', '极光',
+        '同步', '异步', '缓存', '队列', '栈帧', '哈希', '节点', '索引', '事务', '模型'
+      ],
+      tier2: [
+        '画龙点睛', '水到渠成', '厚积薄发', '游刃有余', '融会贯通', '循序渐进',
+        '一丝不苟', '精益求精', '势如破竹', '得心应手', '行云流水', '举一反三',
+        '事半功倍', '迎刃而解', '持之以恒', '豁然开朗', '运筹帷幄', '雷厉风行',
+        '人工智能', '数据结构', '机器学习', '神经网络', '并发编程', '内存管理',
+        '版本控制', '单元测试', '性能优化', '系统架构', '开源社区', '敏捷开发',
+        '分布式锁', '负载均衡', '静态分析', '动态规划', '贪心算法', '二分查找',
+        '深度优先', '广度优先', '时间复杂度', '空间复杂度', '全栈工程', '响应式布局'
+      ],
+      tier3: [
+        '工欲善其事必先利其器', '千里之行始于足下', '学而不思则罔',
+        '保持冷静继续推进', '每一次敲击都在变强', '简洁是可靠的前提',
+        '先让它跑起来再优化', '边界条件决定稳定性', '好的命名胜过注释',
+        '把复杂问题拆解成小块', '专注当下减少切换成本', '自动化重复性工作'
+      ]
+    },
+    en: {
+      tier1: [
+        'code', 'type', 'fast', 'flow', 'sync', 'data', 'node', 'tree', 'hash', 'loop',
+        'byte', 'grid', 'core', 'beam', 'wave', 'echo', 'zero', 'edge', 'link', 'path',
+        'task', 'heap', 'lock', 'port', 'host', 'ping', 'flag', 'mode', 'view', 'zone',
+        'spark', 'pulse', 'laser', 'drift', 'shift', 'focus', 'craft', 'build', 'clean', 'logic',
+        'stack', 'queue', 'graph', 'index', 'query', 'cache', 'proxy', 'token', 'parse', 'debug',
+        'array', 'slice', 'tuple', 'class', 'yield', 'await', 'async', 'scope', 'event', 'frame'
+      ],
+      tier2: [
+        'keyboard', 'protocol', 'velocity', 'accuracy', 'refactor', 'compiler',
+        'pipeline', 'database', 'endpoint', 'callback', 'iterator', 'mutation',
+        'snapshot', 'terminal', 'shortcut', 'workflow', 'parallel', 'schedule',
+        'throttle', 'debounce', 'abstract', 'instance', 'template', 'override',
+        'strategy', 'observer', 'dispatch', 'validate', 'optimize', 'benchmark',
+        'gradient', 'spectrum', 'momentum', 'overdrive', 'firewall', 'cyberpunk',
+        'algorithm', 'recursion', 'heuristic', 'precision', 'bandwidth', 'container'
+      ],
+      tier3: [
+        'clean code matters', 'keep shipping daily', 'zero runtime error',
+        'measure then optimize', 'handle edge cases', 'single source truth',
+        'stay in the zone', 'binary search tree', 'dynamic programming',
+        'event driven design', 'asynchronous stream', 'memory safety first'
+      ]
+    },
+    code: {
+      tier1: [
+        'const', 'return', 'import', 'export', 'async', 'await', 'struct', 'class',
+        'vector', 'string', 'nullptr', 'lambda', 'yield', 'break', 'switch', 'typeof',
+        '===', '!==', '=>', '->', '::', '&&', '||', '+=', '-=', '!=', '<=', '>=',
+        '[]', '{}', '()', '/**/', '#include', 'def', 'elif', 'None', 'True', 'False',
+        'SELECT', 'WHERE', 'JOIN', 'ORDER', 'LIMIT', 'git', 'npm', 'pip', 'grep', 'chmod'
+      ],
+      tier2: [
+        'len(arr)', 'arr.push(x)', 'arr.pop()', 'dict.get(k)', 'range(10)',
+        'std::cout', 'std::move', 'int main()', 'for (auto& x)', 'if (!ok)',
+        'try {} catch', 'new Set()', 'new Map()', 'JSON.parse', 'Math.max()',
+        'git status', 'git pull', 'git diff', 'npm run dev', 'pip install',
+        'SELECT *', 'GROUP BY id', 'ORDER BY ts', 'LEFT JOIN', 'COUNT(*)',
+        'x => x * 2', 'a ?? b', 'obj?.name', '...spread', 'O(n log n)',
+        'def init():', 'return True', 'import os', 'from math', 'while True:'
+      ],
+      tier3: [
+        'arr.filter(x => x > 0)',
+        'arr.map(x => x * 2)',
+        'std::vector<int> nums;',
+        'for (int i = 0; i < n; ++i)',
+        'const { id, name } = user;',
+        'git commit -m "fix bug"',
+        'SELECT * FROM users LIMIT 10',
+        '[x * x for x in range(n)]',
+        'async function loadData()',
+        'if (err != nullptr) return;',
+        'dict(zip(keys, values))',
+        'console.log(res.status);'
+      ]
+    }
+  };
+
+  const UPGRADES = [
+    {
+      id: 'cryo',
+      name: '减速力场',
+      desc: '所有敌机下落速度永久降低 12%（可叠加）。',
+      apply: (s) => { s.mods.speedMult *= 0.88; }
+    },
+    {
+      id: 'chain',
+      name: '连锁闪电',
+      desc: '击毁目标时，额外随机削减附近 1 架敌机 2 个字符（Boss 同样生效）。',
+      apply: (s) => { s.mods.chainLevel += 1; }
+    },
+    {
+      id: 'emp',
+      name: '超频电容',
+      desc: 'EMP 充能速度提升 +35%，并立即补充 40% EMP 能量。',
+      apply: (s) => { s.mods.empRate *= 1.35; s.emp = Math.min(100, s.emp + 40); }
+    },
+    {
+      id: 'shield',
+      name: '纳米修复',
+      desc: '护盾上限 +1，并立即恢复 2 点护盾。',
+      apply: (s) => { s.maxHp = Math.min(8, s.maxHp + 1); s.hp = Math.min(s.maxHp, s.hp + 2); }
+    },
+    {
+      id: 'combo',
+      name: '连击增幅',
+      desc: '连击得分倍率提升 +30%，冲榜利器。',
+      apply: (s) => { s.mods.scoreMult *= 1.3; }
+    },
+    {
+      id: 'execute',
+      name: '斩杀协议',
+      desc: '长词条（≥6字符）剩余最后 1 个字符时自动斩杀（每级 +1 斩杀阈值，上限 2）。',
+      apply: (s) => { s.mods.executeChars = Math.min(2, s.mods.executeChars + 1); }
+    },
+    {
+      id: 'crit',
+      name: '零失误暴击',
+      desc: '单目标无失误击杀时，额外获得 +50% 分数与 +6% EMP 充能。',
+      apply: (s) => { s.mods.perfectBonus += 1; }
+    }
+  ];
+
+  // ===================== AUDIO ENGINE (Web Audio API) =====================
+  const AudioEngine = (() => {
+    let ctx = null;
+    let enabled = true;
+
+    function ensure() {
+      if (!enabled) return null;
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) ctx = new AC();
+      }
+      if (ctx && ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      return ctx;
+    }
+
+    function tone(freq, dur, type = 'sine', vol = 0.08, endFreq = null) {
+      const c = ensure();
+      if (!c) return;
+      const now = c.currentTime;
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(c.destination);
+      osc.start(now);
+      osc.stop(now + dur);
+    }
+
+    return {
+      isEnabled: () => enabled,
+      toggle: () => { enabled = !enabled; return enabled; },
+      hit: (combo) => {
+        const base = 420 + Math.min(combo, 30) * 14;
+        tone(base, 0.055, 'triangle', 0.07, base * 1.18);
+      },
+      kill: (isGold) => {
+        if (isGold) {
+          tone(587, 0.09, 'sine', 0.1, 880);
+          setTimeout(() => tone(880, 0.14, 'triangle', 0.09, 1320), 65);
+        } else {
+          tone(280, 0.11, 'sawtooth', 0.06, 95);
+          tone(660, 0.08, 'triangle', 0.06, 990);
+        }
+      },
+      miss: () => {
+        tone(150, 0.11, 'sawtooth', 0.08, 95);
+      },
+      damage: () => {
+        tone(120, 0.28, 'sawtooth', 0.12, 42);
+      },
+      emp: () => {
+        tone(180, 0.45, 'sawtooth', 0.12, 920);
+        setTimeout(() => tone(820, 0.35, 'sine', 0.1, 140), 120);
+      },
+      upgrade: () => {
+        tone(440, 0.09, 'triangle', 0.08, 660);
+        setTimeout(() => tone(660, 0.14, 'triangle', 0.09, 990), 80);
+      }
+    };
+  })();
+
+  // ===================== DOM REFERENCES =====================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const arenaWrap = document.getElementById('arenaWrap');
+  const typeInput = document.getElementById('typeInput');
+  const inputStatus = document.getElementById('inputStatus');
+  const hudWave = document.getElementById('hudWave');
+  const hudScore = document.getElementById('hudScore');
+  const hudCombo = document.getElementById('hudCombo');
+  const hudSpeed = document.getElementById('hudSpeed');
+  const hudAcc = document.getElementById('hudAcc');
+  const hudHp = document.getElementById('hudHp');
+  const perksStrip = document.getElementById('perksStrip');
+  const waveBanner = document.getElementById('waveBanner');
+  const waveBannerTitle = document.getElementById('waveBannerTitle');
+  const waveBannerSub = document.getElementById('waveBannerSub');
+  const btnEmp = document.getElementById('btnEmp');
+  const empFill = document.getElementById('empFill');
+  const empLabel = document.getElementById('empLabel');
+  const btnModeTag = document.getElementById('btnModeTag');
+  const btnPause = document.getElementById('btnPause');
+  const btnSound = document.getElementById('btnSound');
+  const btnCustom = document.getElementById('btnCustom');
+  const btnMenu = document.getElementById('btnMenu');
+  const menuOverlay = document.getElementById('menuOverlay');
+  const menuBest = document.getElementById('menuBest');
+  const upgradeOverlay = document.getElementById('upgradeOverlay');
+  const upgradeGrid = document.getElementById('upgradeGrid');
+  const upgradeWaveInfo = document.getElementById('upgradeWaveInfo');
+  const gameOverOverlay = document.getElementById('gameOverOverlay');
+  const customOverlay = document.getElementById('customOverlay');
+  const customTextarea = document.getElementById('customTextarea');
+  const toastEl = document.getElementById('toast');
+
+  // ===================== STORAGE HELPERS =====================
+  function loadStorage(key, fallback) {
+    try {
+      const v = localStorage.getItem(key);
+      return v !== null ? JSON.parse(v) : fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  function saveStorage(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch (_) {}
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  }
+
+  // ===================== GAME STATE =====================
+  const state = {
+    phase: 'menu', // 'menu' | 'playing' | 'paused' | 'upgrade' | 'gameover'
+    bankMode: 'mixed', // 'mixed' | 'cn' | 'en' | 'code' | 'custom'
+    playMode: 'arcade', // 'arcade' | 'zen'
+    difficulty: 'normal', // 'relaxed' | 'normal' | 'turbo'
+    customWords: loadStorage('keyblade_custom_words', [
+      'std::unordered_map', 'async/await', '数据结构与算法',
+      'SELECT COUNT(*) FROM logs', 'git rebase -i HEAD~3',
+      'const result = await fetch(url);', '深度优先搜索', '时间复杂度'
+    ]),
+    bestScore: loadStorage('keyblade_best_score', 0),
+
+    wave: 1,
+    waveLang: 'en', // active language for current wave
+    score: 0,
+    combo: 0,
+    maxCombo: 0,
+    hp: 5,
+    maxHp: 5,
+    emp: 0,
+    kills: 0,
+
+    // Typing telemetry
+    startTime: 0,
+    pausedMs: 0,
+    pauseStart: 0,
+    correctChars: 0,
+    missCount: 0,
+    targetHadMiss: false,
+    weakMap: {}, // word -> miss count
+
+    // Wave spawning
+    waveTotal: 8,
+    waveSpawned: 0,
+    spawnTimer: 0,
+    wavePauseTimer: 0,
+    bossSpawned: false,
+
+    // Entities
+    enemies: [],
+    lasers: [],
+    particles: [],
+    floatTexts: [],
+    stars: [],
+    shockwaves: [],
+
+    lockedId: null,
+    nextEnemyId: 1,
+    shake: 0,
+    isComposing: false,
+    upgradeReadyAt: 0,
+    currentUpgrades: [],
+
+    // Roguelite modifiers
+    mods: {
+      speedMult: 1.0,
+      chainLevel: 0,
+      empRate: 1.0,
+      scoreMult: 1.0,
+      executeChars: 0,
+      perfectBonus: 0
+    },
+    pickedPerks: {} // name -> count
+  };
+
+  let viewW = 800;
+  let viewH = 500;
+  let rafId = null;
+  let lastFrameTime = 0;
+
+  // ===================== CANVAS SIZING =====================
+  function resizeCanvas() {
+    const rect = arenaWrap.getBoundingClientRect();
+    viewW = Math.max(300, rect.width);
+    viewH = Math.max(220, rect.height);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(viewW * dpr);
+    canvas.height = Math.floor(viewH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    initStars();
+    renderFrame(0);
+  }
+
+  function initStars() {
+    state.stars = [];
+    const count = Math.floor((viewW * viewH) / 9000);
+    for (let i = 0; i < Math.min(90, Math.max(30, count)); i++) {
+      state.stars.push({
+        x: Math.random() * viewW,
+        y: Math.random() * viewH,
+        r: Math.random() * 1.6 + 0.4,
+        v: Math.random() * 18 + 8,
+        a: Math.random() * 0.55 + 0.2
+      });
+    }
+  }
+
+  // ===================== WORD SELECTION =====================
+  function getWaveLanguage(wave) {
+    if (state.bankMode === 'cn') return 'cn';
+    if (state.bankMode === 'en') return 'en';
+    if (state.bankMode === 'code') return 'code';
+    if (state.bankMode === 'custom') return 'custom';
+    // Mixed wave rotation: EN -> CODE -> CN
+    const cycle = ['en', 'code', 'cn'];
+    return cycle[(wave - 1) % cycle.length];
+  }
+
+  function langLabel(lang) {
+    if (lang === 'cn') return '中文词库 (请切换中文输入法)';
+    if (lang === 'en') return '英文词库 (请切换英文输入法)';
+    if (lang === 'code') return '代码词库 (英文半角符号)';
+    return '自定义词库';
+  }
+
+  function langShort(lang) {
+    if (lang === 'cn') return '中文';
+    if (lang === 'en') return '英文';
+    if (lang === 'code') return '代码';
+    return '自定义';
+  }
+
+  function pickWord(lang, tierPref = null) {
+    if (lang === 'custom') {
+      const list = state.customWords.filter(Boolean);
+      if (list.length > 0) {
+        return list[Math.floor(Math.random() * list.length)];
+      }
+      lang = 'code';
+    }
+
+    const bank = BANKS[lang] || BANKS.en;
+    let tier = tierPref;
+    if (!tier) {
+      const r = Math.random();
+      if (state.wave <= 2) {
+        tier = r < 0.78 ? 'tier1' : 'tier2';
+      } else if (state.wave <= 5) {
+        tier = r < 0.42 ? 'tier1' : (r < 0.88 ? 'tier2' : 'tier3');
+      } else {
+        tier = r < 0.22 ? 'tier1' : (r < 0.72 ? 'tier2' : 'tier3');
+      }
+    }
+
+    const pool = bank[tier];
+    // Avoid duplicating an existing active enemy's exact first character if possible
+    const activeTexts = new Set(state.enemies.map(e => e.text));
+    const activeStarts = new Set(state.enemies.map(e => e.text[0]));
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const candidate = pool[Math.floor(Math.random() * pool.length)];
+      if (!activeTexts.has(candidate) && (attempt > 6 || !activeStarts.has(candidate[0]))) {
+        return candidate;
+      }
+    }
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  // ===================== ENEMY SPAWNING =====================
+  function getBaseSpeed() {
+    const diffMult = state.difficulty === 'relaxed' ? 0.72 : (state.difficulty === 'turbo' ? 1.32 : 1.0);
+    const waveScale = 1 + (state.wave - 1) * 0.085;
+    return 32 * diffMult * waveScale * state.mods.speedMult;
+  }
+
+  function spawnEnemy(options = {}) {
+    const isBoss = !!options.isBoss;
+    const isGold = !isBoss && (options.isGold || Math.random() < 0.08);
+    const lang = state.waveLang;
+
+    let text = '';
+    let segments = [];
+    if (isBoss) {
+      const segCount = Math.min(5, 3 + Math.floor(state.wave / 10));
+      for (let i = 0; i < segCount; i++) {
+        segments.push(pickWord(lang, i === segCount - 1 ? 'tier3' : 'tier2'));
+      }
+      text = segments.shift();
+    } else {
+      text = pickWord(lang, isGold ? 'tier1' : null);
+    }
+
+    const padX = Math.min(110, viewW * 0.16);
+    const x = isBoss ? viewW / 2 : padX + Math.random() * Math.max(40, viewW - padX * 2);
+    const baseSpeed = getBaseSpeed();
+    const lenFactor = text.length > 8 ? 0.8 : (text.length <= 3 ? 1.15 : 1.0);
+    const speed = isBoss ? baseSpeed * 0.34 : (isGold ? baseSpeed * 1.28 : baseSpeed * lenFactor * (0.9 + Math.random() * 0.22));
+
+    state.enemies.push({
+      id: state.nextEnemyId++,
+      x,
+      y: isBoss ? -38 : -24,
+      vx: isBoss ? 0 : (Math.random() - 0.5) * 14,
+      speed,
+      text,
+      matched: 0,
+      isBoss,
+      isGold,
+      bossSegments: segments,
+      bossMaxSegs: isBoss ? segments.length + 1 : 1,
+      hitFlash: 0,
+      spawnTime: performance.now()
+    });
+  }
+
+  // ===================== WAVE MANAGEMENT =====================
+  function startWave(waveNum) {
+    state.wave = waveNum;
+    state.waveLang = getWaveLanguage(waveNum);
+    state.waveTotal = 7 + waveNum * 2;
+    state.waveSpawned = 0;
+    state.bossSpawned = false;
+    state.spawnTimer = 0.6;
+    state.wavePauseTimer = state.bankMode === 'mixed' && waveNum > 1 ? 2.4 : 1.1;
+
+    const isBossWave = waveNum % 5 === 0;
+    showWaveBanner(
+      isBossWave ? `WAVE ${waveNum} · BOSS 警报` : `WAVE ${waveNum}`,
+      langLabel(state.waveLang)
+    );
+    updateHud();
+  }
+
+  let bannerTimer = null;
+  function showWaveBanner(title, sub) {
+    waveBannerTitle.textContent = title;
+    waveBannerSub.textContent = sub;
+    waveBanner.classList.add('show');
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => waveBanner.classList.remove('show'), 2300);
+  }
+
+  // ===================== EFFECTS =====================
+  function addParticles(x, y, color, count = 14) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 40 + Math.random() * 190;
+      state.particles.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        r: Math.random() * 3 + 1.5,
+        color,
+        life: 0.45 + Math.random() * 0.35,
+        maxLife: 0.8
+      });
+    }
+  }
+
+  function addFloatText(x, y, text, color = '#22d3ee') {
+    state.floatTexts.push({ x, y, text, color, life: 0.9, maxLife: 0.9 });
+  }
+
+  function fireLaser(tx, ty, color = '#22d3ee') {
+    state.lasers.push({
+      x1: viewW / 2,
+      y1: viewH - 28,
+      x2: tx,
+      y2: ty,
+      color,
+      life: 0.14,
+      maxLife: 0.14
+    });
+  }
+
+  // ===================== COMBAT & TYPING LOGIC =====================
+  function getLockedEnemy() {
+    if (state.lockedId === null) return null;
+    return state.enemies.find(e => e.id === state.lockedId) || null;
+  }
+
+  function destroyEnemy(enemy, viaEmp = false) {
+    const idx = state.enemies.indexOf(enemy);
+    if (idx === -1) return;
+
+    // Boss multi-segment shield handling
+    if (enemy.isBoss && enemy.bossSegments.length > 0 && !viaEmp) {
+      enemy.text = enemy.bossSegments.shift();
+      enemy.matched = 0;
+      enemy.hitFlash = 1;
+      enemy.y = Math.max(45, enemy.y - 26); // knockback
+      addParticles(enemy.x, enemy.y, '#a78bfa', 18);
+      addFloatText(enemy.x, enemy.y - 22, '护盾击破!', '#a78bfa');
+      AudioEngine.kill(true);
+      state.shake = Math.max(state.shake, 6);
+      typeInput.value = '';
+      state.targetHadMiss = false;
+      return;
+    }
+
+    state.enemies.splice(idx, 1);
+    if (state.lockedId === enemy.id) {
+      state.lockedId = null;
+      typeInput.value = '';
+    }
+
+    state.kills += 1;
+    if (!viaEmp) {
+      state.combo += 1;
+      if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+    }
+
+    const comboFactor = 1 + Math.floor(state.combo / 5) * 0.25 * state.mods.scoreMult;
+    const basePts = enemy.isBoss ? 500 : (enemy.isGold ? 220 : 40 + enemy.text.length * 12);
+    let earned = Math.round(basePts * comboFactor);
+
+    let perfectTriggered = false;
+    if (!viaEmp && !state.targetHadMiss && state.mods.perfectBonus > 0) {
+      earned = Math.round(earned * (1 + 0.5 * state.mods.perfectBonus));
+      state.emp = Math.min(100, state.emp + 6 * state.mods.perfectBonus);
+      perfectTriggered = true;
+    }
+
+    state.score += earned;
+    if (state.score > state.bestScore) {
+      state.bestScore = state.score;
+      saveStorage('keyblade_best_score', state.bestScore);
+    }
+
+    if (!viaEmp) {
+      const empGain = (enemy.isGold ? 25 : (enemy.isBoss ? 40 : 7 + enemy.text.length * 0.6)) * state.mods.empRate;
+      state.emp = Math.min(100, state.emp + empGain);
+    }
+
+    if (enemy.isGold && state.hp < state.maxHp) {
+      state.hp += 1;
+      addFloatText(enemy.x, enemy.y - 34, '+1 护盾', '#34d399');
+    }
+
+    const color = enemy.isBoss ? '#a78bfa' : (enemy.isGold ? '#fbbf24' : '#34d399');
+    addParticles(enemy.x, enemy.y, color, enemy.isBoss ? 36 : 18);
+    addFloatText(enemy.x, enemy.y - 14, `+${earned}${perfectTriggered ? ' 暴击!' : ''}`, color);
+    AudioEngine.kill(enemy.isGold || enemy.isBoss);
+    state.shake = Math.max(state.shake, enemy.isBoss ? 10 : 4);
+    state.targetHadMiss = false;
+
+    // Chain Lightning Perk
+    if (!viaEmp && state.mods.chainLevel > 0 && state.enemies.length > 0) {
+      const other = state.enemies
+        .slice()
+        .sort((a, b) => Math.hypot(a.x - enemy.x, a.y - enemy.y) - Math.hypot(b.x - enemy.x, b.y - enemy.y))[0];
+      if (other) {
+        const cut = Math.min(state.mods.chainLevel * 2, other.text.length - 1);
+        if (cut > 0) {
+          other.text = other.text.slice(0, other.text.length - cut);
+          other.hitFlash = 1;
+          state.lasers.push({ x1: enemy.x, y1: enemy.y, x2: other.x, y2: other.y, color: '#a78bfa', life: 0.2, maxLife: 0.2 });
+          addFloatText(other.x, other.y - 16, `连锁 -${cut}`, '#a78bfa');
+        }
+      }
+    }
+
+    updateHud();
+    checkWaveComplete();
+  }
+
+  function checkWaveComplete() {
+    if (state.phase !== 'playing') return;
+    if (state.waveSpawned >= state.waveTotal && state.enemies.length === 0) {
+      if (state.playMode === 'arcade') {
+        openUpgradeModal();
+      } else {
+        startWave(state.wave + 1);
+      }
+    }
+  }
+
+  function triggerEmp() {
+    if (state.phase !== 'playing' || state.emp < 100) return;
+    state.emp = 0;
+    AudioEngine.emp();
+    state.shake = 14;
+    state.shockwaves.push({ x: viewW / 2, y: viewH - 28, r: 10, maxR: Math.hypot(viewW, viewH), life: 0.55, maxLife: 0.55 });
+
+    // Destroy all non-boss enemies, damage boss shield
+    const copy = state.enemies.slice();
+    for (const e of copy) {
+      if (e.isBoss) {
+        if (e.bossSegments.length > 0) {
+          e.text = e.bossSegments.shift();
+          e.matched = 0;
+          e.y = Math.max(40, e.y - 50);
+          addFloatText(e.x, e.y - 20, 'EMP 破盾!', '#fbbf24');
+        } else {
+          destroyEnemy(e, true);
+        }
+      } else {
+        destroyEnemy(e, true);
+      }
+    }
+    typeInput.value = '';
+    state.lockedId = null;
+    updateHud();
+  }
+
+  function recordMiss(word) {
+    state.missCount += 1;
+    state.combo = 0;
+    state.targetHadMiss = true;
+    if (word) {
+      state.weakMap[word] = (state.weakMap[word] || 0) + 1;
+    }
+    AudioEngine.miss();
+    typeInput.classList.add('error-flash');
+    setTimeout(() => typeInput.classList.remove('error-flash'), 180);
+    updateHud();
+  }
+
+  function processInput() {
+    if (state.phase !== 'playing') return;
+    if (state.isComposing) return;
+
+    const raw = typeInput.value;
+    if (!raw) {
+      const prev = getLockedEnemy();
+      if (prev) prev.matched = 0;
+      state.lockedId = null;
+      updateInputStatus();
+      return;
+    }
+
+    let target = getLockedEnemy();
+
+    // Try acquiring a lock if none active
+    if (!target) {
+      const candidates = state.enemies
+        .filter(e => e.text.startsWith(raw))
+        .sort((a, b) => b.y - a.y); // lowest (most urgent) first
+      if (candidates.length > 0) {
+        target = candidates[0];
+        state.lockedId = target.id;
+        state.targetHadMiss = false;
+      } else {
+        // Also check if any enemy exactly matches (useful for IME batch commit)
+        const exact = state.enemies.find(e => e.text === raw);
+        if (exact) {
+          target = exact;
+          state.lockedId = exact.id;
+        } else {
+          recordMiss(state.enemies[0] ? state.enemies[0].text : null);
+          updateInputStatus(true);
+          return;
+        }
+      }
+    }
+
+    // Validate against locked target
+    if (target.text.startsWith(raw)) {
+      const prevMatched = target.matched;
+      target.matched = raw.length;
+      if (target.matched > prevMatched) {
+        const delta = target.matched - prevMatched;
+        state.correctChars += delta;
+        target.hitFlash = 0.7;
+        fireLaser(target.x, target.y, target.isGold ? '#fbbf24' : '#22d3ee');
+        addParticles(target.x, target.y, '#22d3ee', 5);
+        AudioEngine.hit(state.combo);
+      }
+
+      // Check completion or Execute perk
+      const canExecute = state.mods.executeChars > 0 && target.text.length >= 6 && (target.text.length - target.matched) <= state.mods.executeChars;
+      if (target.matched >= target.text.length || canExecute) {
+        if (canExecute && target.matched < target.text.length) {
+          addFloatText(target.x, target.y - 30, '斩杀!', '#fb7185');
+        }
+        destroyEnemy(target, false);
+      }
+      updateInputStatus(false);
+    } else {
+      recordMiss(target.text);
+      updateInputStatus(true);
+    }
+
+    updateHud();
+  }
+
+  function updateInputStatus(isError = false) {
+    if (state.isComposing) {
+      inputStatus.textContent = '拼写中';
+      inputStatus.className = 'input-status ime';
+      typeInput.classList.remove('locked');
+      return;
+    }
+    const target = getLockedEnemy();
+    if (isError) {
+      inputStatus.textContent = '拼写有误';
+      inputStatus.className = 'input-status';
+      inputStatus.style.color = 'var(--rose)';
+      typeInput.classList.remove('locked');
+    } else if (target) {
+      inputStatus.textContent = `锁定 ${target.matched}/${target.text.length}`;
+      inputStatus.className = 'input-status locked';
+      inputStatus.style.color = '';
+      typeInput.classList.add('locked');
+    } else {
+      inputStatus.textContent = langShort(state.waveLang);
+      inputStatus.className = 'input-status';
+      inputStatus.style.color = '';
+      typeInput.classList.remove('locked');
+    }
+  }
+
+  // ===================== UPGRADES & GAME OVER =====================
+  function openUpgradeModal() {
+    state.phase = 'upgrade';
+    state.pauseStart = performance.now();
+    state.upgradeReadyAt = performance.now() + 350;
+    typeInput.blur();
+
+    const pool = UPGRADES.slice().sort(() => Math.random() - 0.5).slice(0, 3);
+    state.currentUpgrades = pool;
+    upgradeWaveInfo.textContent = `Wave ${state.wave} 已肃清`;
+    upgradeGrid.innerHTML = '';
+
+    pool.forEach((upg, idx) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'upgrade-card';
+      card.innerHTML = `
+        <span class="upgrade-key">按 ${idx + 1} 选择</span>
+        <div class="upgrade-name">${upg.name}</div>
+        <div class="upgrade-desc">${upg.desc}</div>
+      `;
+      card.addEventListener('click', () => chooseUpgrade(idx));
+      upgradeGrid.appendChild(card);
+    });
+
+    upgradeOverlay.classList.remove('hidden');
+    AudioEngine.upgrade();
+  }
+
+  function chooseUpgrade(index) {
+    if (state.phase !== 'upgrade') return;
+    const upg = state.currentUpgrades[index];
+    if (!upg) return;
+
+    upg.apply(state);
+    state.pickedPerks[upg.name] = (state.pickedPerks[upg.name] || 0) + 1;
+    renderPerksStrip();
+
+    state.pausedMs += performance.now() - state.pauseStart;
+    upgradeOverlay.classList.add('hidden');
+    state.phase = 'playing';
+    AudioEngine.upgrade();
+    startWave(state.wave + 1);
+    typeInput.value = '';
+    typeInput.focus();
+  }
+
+  function renderPerksStrip() {
+    perksStrip.innerHTML = '';
+    Object.entries(state.pickedPerks).forEach(([name, count]) => {
+      const el = document.createElement('span');
+      el.className = 'perk-badge';
+      el.textContent = count > 1 ? `${name} ×${count}` : name;
+      perksStrip.appendChild(el);
+    });
+  }
+
+  function computeMetrics() {
+    const now = state.phase === 'playing' ? performance.now() : state.pauseStart || performance.now();
+    const elapsedMin = Math.max(0.02, (now - state.startTime - state.pausedMs) / 60000);
+    const cpm = Math.round(state.correctChars / elapsedMin);
+    const totalAttempts = state.correctChars + state.missCount;
+    const acc = totalAttempts > 0 ? Math.round((state.correctChars / totalAttempts) * 100) : 100;
+    return { cpm, acc };
+  }
+
+  function triggerGameOver() {
+    state.phase = 'gameover';
+    state.pauseStart = performance.now();
+    typeInput.blur();
+
+    const { cpm, acc } = computeMetrics();
+    document.getElementById('goScore').textContent = state.score;
+    document.getElementById('goWave').textContent = state.wave;
+    document.getElementById('goSpeed').textContent = cpm;
+    document.getElementById('goAcc').textContent = `${acc}%`;
+    document.getElementById('goCombo').textContent = state.maxCombo;
+    document.getElementById('goKills').textContent = state.kills;
+    document.getElementById('goBestBadge').textContent = `历史最高: ${state.bestScore}`;
+
+    const weakEl = document.getElementById('goWeakList');
+    weakEl.innerHTML = '';
+    const sortedWeak = Object.entries(state.weakMap).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    if (sortedWeak.length === 0) {
+      weakEl.innerHTML = '<span style="font-size:12px;color:var(--emerald);">本局零失误，表现极佳！</span>';
+    } else {
+      sortedWeak.forEach(([w, cnt]) => {
+        const chip = document.createElement('span');
+        chip.className = 'weak-chip';
+        chip.textContent = `${w} (${cnt}次)`;
+        weakEl.appendChild(chip);
+      });
+    }
+
+    gameOverOverlay.classList.remove('hidden');
+  }
+
+  // ===================== HUD UPDATE =====================
+  function updateHud() {
+    hudWave.textContent = state.wave;
+    hudScore.textContent = state.score;
+    hudCombo.textContent = state.combo > 0 ? `${state.combo}x` : '0';
+
+    const { cpm, acc } = computeMetrics();
+    hudSpeed.textContent = `${cpm} 字/分`;
+    hudAcc.textContent = `${acc}%`;
+    hudAcc.className = 'stat-val ' + (acc >= 94 ? 'emerald' : (acc >= 85 ? 'amber' : 'rose'));
+
+    // HP Pips
+    hudHp.innerHTML = '';
+    if (state.playMode === 'zen') {
+      const span = document.createElement('span');
+      span.style.cssText = 'font-size:12px;color:var(--emerald);font-weight:700;';
+      span.textContent = '∞ 禅意';
+      hudHp.appendChild(span);
+    } else {
+      for (let i = 0; i < state.maxHp; i++) {
+        const pip = document.createElement('span');
+        pip.className = 'hp-pip' + (i >= state.hp ? ' lost' : '');
+        hudHp.appendChild(pip);
+      }
+    }
+
+    // EMP bar
+    const empPct = Math.floor(state.emp);
+    empFill.style.width = `${empPct}%`;
+    empLabel.textContent = empPct >= 100 ? 'EMP 就绪 [Tab]' : `EMP ${empPct}%`;
+    btnEmp.classList.toggle('ready', empPct >= 100);
+
+    const bankNames = { mixed: '波次混战', cn: '中文专精', en: '英文专精', code: '代码专精', custom: '自定义词库' };
+    btnModeTag.textContent = `${bankNames[state.bankMode]} · ${langShort(state.waveLang)}`;
+    menuBest.textContent = `最高分: ${state.bestScore}`;
+  }
+
+  // ===================== GAME LIFECYCLE =====================
+  function startNewGame() {
+    state.phase = 'playing';
+    state.score = 0;
+    state.combo = 0;
+    state.maxCombo = 0;
+    state.hp = 5;
+    state.maxHp = 5;
+    state.emp = 20;
+    state.kills = 0;
+    state.correctChars = 0;
+    state.missCount = 0;
+    state.weakMap = {};
+    state.enemies = [];
+    state.lasers = [];
+    state.particles = [];
+    state.floatTexts = [];
+    state.shockwaves = [];
+    state.lockedId = null;
+    state.startTime = performance.now();
+    state.pausedMs = 0;
+    state.mods = { speedMult: 1.0, chainLevel: 0, empRate: 1.0, scoreMult: 1.0, executeChars: 0, perfectBonus: 0 };
+    state.pickedPerks = {};
+    renderPerksStrip();
+
+    menuOverlay.classList.add('hidden');
+    upgradeOverlay.classList.add('hidden');
+    gameOverOverlay.classList.add('hidden');
+    customOverlay.classList.add('hidden');
+    btnPause.textContent = '暂停';
+
+    typeInput.value = '';
+    startWave(1);
+    updateInputStatus();
+    typeInput.focus();
+  }
+
+  function togglePause() {
+    if (state.phase === 'playing') {
+      state.phase = 'paused';
+      state.pauseStart = performance.now();
+      btnPause.textContent = '继续';
+      showWaveBanner('已暂停', '点击“继续”恢复作战');
+    } else if (state.phase === 'paused') {
+      state.phase = 'playing';
+      state.pausedMs += performance.now() - state.pauseStart;
+      btnPause.textContent = '暂停';
+      waveBanner.classList.remove('show');
+      typeInput.focus();
+    }
+  }
+
+  // ===================== MAIN LOOP =====================
+  function update(dt) {
+    // Stars always drift gently
+    for (const s of state.stars) {
+      s.y += s.v * dt;
+      if (s.y > viewH) {
+        s.y = -2;
+        s.x = Math.random() * viewW;
+      }
+    }
+
+    if (state.phase !== 'playing') return;
+
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 28);
+
+    // Wave breather before spawning
+    if (state.wavePauseTimer > 0) {
+      state.wavePauseTimer -= dt;
+    } else if (state.waveSpawned < state.waveTotal) {
+      state.spawnTimer -= dt;
+      if (state.spawnTimer <= 0) {
+        const isBossWave = state.wave % 5 === 0;
+        if (isBossWave && !state.bossSpawned && state.waveSpawned === state.waveTotal - 1) {
+          spawnEnemy({ isBoss: true });
+          state.bossSpawned = true;
+        } else {
+          spawnEnemy();
+        }
+        state.waveSpawned += 1;
+        const diffInterval = state.difficulty === 'relaxed' ? 1.25 : (state.difficulty === 'turbo' ? 0.72 : 1.0);
+        const baseInterval = Math.max(0.75, 2.05 - state.wave * 0.08) * diffInterval;
+        state.spawnTimer = baseInterval * (0.85 + Math.random() * 0.3);
+      }
+    }
+
+    // Update enemies
+    const defenseY = viewH - 42;
+    for (let i = state.enemies.length - 1; i >= 0; i--) {
+      const e = state.enemies[i];
+      e.y += e.speed * dt;
+      e.x += e.vx * dt;
+      if (e.x < 64) { e.x = 64; e.vx = Math.abs(e.vx); }
+      if (e.x > viewW - 64) { e.x = viewW - 64; e.vx = -Math.abs(e.vx); }
+      if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 4);
+
+      if (e.y >= defenseY) {
+        // Enemy breached defense line
+        if (state.lockedId === e.id) {
+          state.lockedId = null;
+          typeInput.value = '';
+        }
+        state.enemies.splice(i, 1);
+        state.weakMap[e.text] = (state.weakMap[e.text] || 0) + 1;
+        addParticles(e.x, defenseY, '#fb7185', 22);
+
+        if (state.playMode === 'arcade') {
+          const dmg = e.isBoss ? 2 : 1;
+          state.hp = Math.max(0, state.hp - dmg);
+          state.combo = 0;
+          state.shake = 12;
+          AudioEngine.damage();
+          addFloatText(e.x, defenseY - 18, `-${dmg} 护盾`, '#fb7185');
+          updateHud();
+          if (state.hp <= 0) {
+            triggerGameOver();
+            return;
+          }
+        } else {
+          // Zen mode: gently recycle
+          addFloatText(e.x, defenseY - 18, '已掠过', '#94a3b8');
+        }
+        checkWaveComplete();
+      }
+    }
+
+    // Update lasers
+    for (let i = state.lasers.length - 1; i >= 0; i--) {
+      state.lasers[i].life -= dt;
+      if (state.lasers[i].life <= 0) state.lasers.splice(i, 1);
+    }
+
+    // Update particles
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.96;
+      p.vy *= 0.96;
+      p.life -= dt;
+      if (p.life <= 0) state.particles.splice(i, 1);
+    }
+
+    // Update float texts
+    for (let i = state.floatTexts.length - 1; i >= 0; i--) {
+      const f = state.floatTexts[i];
+      f.y -= 36 * dt;
+      f.life -= dt;
+      if (f.life <= 0) state.floatTexts.splice(i, 1);
+    }
+
+    // Update shockwaves
+    for (let i = state.shockwaves.length - 1; i >= 0; i--) {
+      const sw = state.shockwaves[i];
+      sw.life -= dt;
+      sw.r = sw.maxR * (1 - sw.life / sw.maxLife);
+      if (sw.life <= 0) state.shockwaves.splice(i, 1);
+    }
+  }
+
+  function renderFrame() {
+    ctx.save();
+    if (state.shake > 0) {
+      ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+    }
+
+    // Background gradient
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, viewH);
+    bgGrad.addColorStop(0, '#050811');
+    bgGrad.addColorStop(1, '#0b1326');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    // Subtle cyber grid
+    ctx.strokeStyle = 'rgba(34, 211, 238, 0.045)';
+    ctx.lineWidth = 1;
+    const gridStep = 48;
+    for (let x = 0; x < viewW; x += gridStep) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, viewH);
+      ctx.stroke();
+    }
+    for (let y = 0; y < viewH; y += gridStep) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(viewW, y);
+      ctx.stroke();
+    }
+
+    // Stars
+    for (const s of state.stars) {
+      ctx.fillStyle = `rgba(226, 232, 240, ${s.a})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Defense line
+    const defenseY = viewH - 42;
+    ctx.strokeStyle = state.hp <= 1 && state.playMode === 'arcade' ? 'rgba(251, 113, 133, 0.65)' : 'rgba(34, 211, 238, 0.35)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.moveTo(0, defenseY);
+    ctx.lineTo(viewW, defenseY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Shockwaves
+    for (const sw of state.shockwaves) {
+      const alpha = Math.max(0, sw.life / sw.maxLife);
+      ctx.strokeStyle = `rgba(251, 191, 36, ${alpha * 0.85})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Lasers
+    for (const l of state.lasers) {
+      const alpha = Math.max(0, l.life / l.maxLife);
+      ctx.strokeStyle = l.color;
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(l.x1, l.y1);
+      ctx.lineTo(l.x2, l.y2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // Player Turret
+    const tx = viewW / 2;
+    const ty = viewH - 22;
+    ctx.save();
+    ctx.translate(tx, ty);
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = '#22d3ee';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -16);
+    ctx.lineTo(15, 10);
+    ctx.lineTo(0, 4);
+    ctx.lineTo(-15, 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Enemies
+    for (const e of state.enemies) {
+      const isLocked = e.id === state.lockedId;
+      const isDanger = e.y > defenseY - 110;
+
+      // Render raw text cleanly (spaces drawn with a subtle VS Code-style center dot)
+      const displayText = e.text;
+      const fontSize = e.isBoss ? 17 : 15;
+      ctx.font = `700 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace`;
+      const textW = ctx.measureText(displayText).width;
+      const padX = 14;
+      const boxW = Math.max(64, textW + padX * 2);
+      const boxH = e.isBoss ? 40 : 32;
+      const bx = Math.min(Math.max(e.x - boxW / 2, 8), viewW - boxW - 8);
+      const by = e.y - boxH / 2;
+
+      // Lock-on reticle
+      if (isLocked) {
+        ctx.strokeStyle = 'rgba(52, 211, 153, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx - 4, by - 4, boxW + 8, boxH + 8);
+      }
+
+      // Enemy ship hull pill
+      ctx.fillStyle = e.hitFlash > 0
+        ? 'rgba(34, 211, 238, 0.35)'
+        : (e.isBoss ? 'rgba(30, 18, 56, 0.94)' : (e.isGold ? 'rgba(42, 30, 10, 0.94)' : 'rgba(15, 23, 42, 0.92)'));
+      ctx.strokeStyle = isLocked
+        ? '#34d399'
+        : (e.isBoss ? '#a78bfa' : (e.isGold ? '#fbbf24' : (isDanger ? '#fb7185' : 'rgba(56, 189, 248, 0.55)')));
+      ctx.lineWidth = isLocked || e.isBoss ? 2.2 : 1.5;
+
+      roundRect(ctx, bx, by, boxW, boxH, 9);
+      ctx.fill();
+      ctx.stroke();
+
+      // Boss shield pips
+      if (e.isBoss) {
+        const rem = e.bossSegments.length + 1;
+        const pipW = 14;
+        const gap = 5;
+        const totalW = e.bossMaxSegs * pipW + (e.bossMaxSegs - 1) * gap;
+        const startX = bx + (boxW - totalW) / 2;
+        for (let k = 0; k < e.bossMaxSegs; k++) {
+          ctx.fillStyle = k < rem ? '#a78bfa' : 'rgba(148, 163, 184, 0.25)';
+          ctx.fillRect(startX + k * (pipW + gap), by - 10, pipW, 4);
+        }
+      }
+
+      // Text: matched prefix in emerald, remaining in bright white/amber; spaces get a faint center dot
+      const matchedStr = displayText.slice(0, e.matched);
+      const restStr = displayText.slice(e.matched);
+      const textX = bx + (boxW - textW) / 2;
+      const textY = by + boxH / 2 + fontSize * 0.35;
+
+      if (matchedStr) {
+        ctx.fillStyle = '#34d399';
+        ctx.fillText(matchedStr, textX, textY);
+      }
+      const matchedW = matchedStr ? ctx.measureText(matchedStr).width : 0;
+      ctx.fillStyle = e.isGold ? '#fde68a' : '#f8fafc';
+      ctx.fillText(restStr, textX + matchedW, textY);
+
+      // Draw faint middle-dot indicators inside spaces so spaces are clear without looking like '_'
+      if (displayText.includes(' ')) {
+        let cx = textX;
+        for (let ci = 0; ci < displayText.length; ci++) {
+          const ch = displayText[ci];
+          const cw = ctx.measureText(ch).width;
+          if (ch === ' ') {
+            ctx.fillStyle = ci < e.matched ? 'rgba(52, 211, 153, 0.45)' : 'rgba(148, 163, 184, 0.38)';
+            ctx.beginPath();
+            ctx.arc(cx + cw / 2, by + boxH / 2, 1.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          cx += cw;
+        }
+      }
+    }
+
+    // Particles
+    for (const p of state.particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Float texts
+    ctx.font = '700 13px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+    ctx.textAlign = 'center';
+    for (const f of state.floatTexts) {
+      ctx.globalAlpha = Math.max(0, f.life / f.maxLife);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'left';
+
+    ctx.restore();
+  }
+
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+
+  let hudTick = 0;
+  function loop(ts) {
+    if (!lastFrameTime) lastFrameTime = ts;
+    const dt = Math.min(0.05, (ts - lastFrameTime) / 1000);
+    lastFrameTime = ts;
+
+    update(dt);
+    renderFrame();
+
+    hudTick += dt;
+    if (state.phase === 'playing' && hudTick >= 0.4) {
+      hudTick = 0;
+      updateHud();
+    }
+
+    rafId = requestAnimationFrame(loop);
+  }
+
+  // ===================== EVENT LISTENERS =====================
+  typeInput.addEventListener('compositionstart', () => {
+    state.isComposing = true;
+    updateInputStatus();
+  });
+
+  typeInput.addEventListener('compositionend', () => {
+    state.isComposing = false;
+    processInput();
+  });
+
+  typeInput.addEventListener('input', () => {
+    if (!state.isComposing) {
+      processInput();
+    }
+  });
+
+  typeInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      typeInput.value = '';
+      const prev = getLockedEnemy();
+      if (prev) prev.matched = 0;
+      state.lockedId = null;
+      updateInputStatus();
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      triggerEmp();
+    }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (state.phase === 'upgrade' && performance.now() >= state.upgradeReadyAt) {
+      if (e.key === '1') chooseUpgrade(0);
+      else if (e.key === '2') chooseUpgrade(1);
+      else if (e.key === '3') chooseUpgrade(2);
+      return;
+    }
+
+    // Auto-focus input when user starts typing during play
+    if (state.phase === 'playing' && document.activeElement !== typeInput) {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        triggerEmp();
+        return;
+      }
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        typeInput.focus();
+      }
+    }
+  });
+
+  arenaWrap.addEventListener('click', () => {
+    if (state.phase === 'playing') typeInput.focus();
+  });
+
+  btnEmp.addEventListener('click', () => {
+    triggerEmp();
+    if (state.phase === 'playing') typeInput.focus();
+  });
+
+  btnPause.addEventListener('click', togglePause);
+
+  btnSound.addEventListener('click', () => {
+    const on = AudioEngine.toggle();
+    btnSound.textContent = on ? '音效: 开' : '音效: 关';
+    if (state.phase === 'playing') typeInput.focus();
+  });
+
+  btnMenu.addEventListener('click', () => {
+    state.phase = 'menu';
+    upgradeOverlay.classList.add('hidden');
+    gameOverOverlay.classList.add('hidden');
+    customOverlay.classList.add('hidden');
+    menuOverlay.classList.remove('hidden');
+    updateHud();
+  });
+
+  btnModeTag.addEventListener('click', () => {
+    state.phase = 'menu';
+    menuOverlay.classList.remove('hidden');
+  });
+
+  // Selector cards
+  function bindSelector(containerId, attr, onSelect) {
+    const el = document.getElementById(containerId);
+    el.querySelectorAll('.mode-card').forEach(card => {
+      card.addEventListener('click', () => {
+        el.querySelectorAll('.mode-card').forEach(c => c.classList.remove('selected'));
+        card.classList.add('selected');
+        onSelect(card.getAttribute(attr));
+      });
+    });
+  }
+
+  bindSelector('bankSelector', 'data-bank', (v) => { state.bankMode = v; });
+  bindSelector('playModeSelector', 'data-playmode', (v) => { state.playMode = v; });
+  bindSelector('diffSelector', 'data-diff', (v) => { state.difficulty = v; });
+
+  document.getElementById('btnStartGame').addEventListener('click', startNewGame);
+  document.getElementById('btnRestart').addEventListener('click', startNewGame);
+  document.getElementById('btnBackMenu').addEventListener('click', () => {
+    gameOverOverlay.classList.add('hidden');
+    menuOverlay.classList.remove('hidden');
+    state.phase = 'menu';
+  });
+
+  // Custom word bank modal
+  let phaseBeforeCustom = 'menu';
+  btnCustom.addEventListener('click', () => {
+    phaseBeforeCustom = state.phase;
+    if (state.phase === 'playing') {
+      state.phase = 'paused';
+      state.pauseStart = performance.now();
+    }
+    customTextarea.value = state.customWords.join('\n');
+    customOverlay.classList.remove('hidden');
+  });
+
+  document.getElementById('btnCloseCustom').addEventListener('click', () => {
+    customOverlay.classList.add('hidden');
+    if (phaseBeforeCustom === 'playing') {
+      state.phase = 'playing';
+      state.pausedMs += performance.now() - state.pauseStart;
+      typeInput.focus();
+    }
+  });
+
+  document.getElementById('btnLoadSampleCustom').addEventListener('click', () => {
+    customTextarea.value = [
+      'std::vector<int>',
+      'std::unordered_map',
+      'async/await',
+      'SELECT * FROM orders',
+      'git checkout -b feat',
+      '动态规划与状态转移',
+      '边界条件与鲁棒性',
+      'precision and recall'
+    ].join('\n');
+  });
+
+  document.getElementById('btnSaveCustom').addEventListener('click', () => {
+    const lines = customTextarea.value
+      .split(/\r?\n/)
+      .map(s => s.trim())
+      .filter(Boolean);
+    if (lines.length === 0) {
+      showToast('请至少输入一行词条');
+      return;
+    }
+    state.customWords = lines;
+    saveStorage('keyblade_custom_words', lines);
+    state.bankMode = 'custom';
+    document.querySelectorAll('#bankSelector .mode-card').forEach(c => {
+      c.classList.toggle('selected', c.getAttribute('data-bank') === 'custom');
+    });
+    customOverlay.classList.add('hidden');
+    showToast(`已保存 ${lines.length} 条自定义词条`);
+    startNewGame();
+  });
+
+  // ===================== INIT =====================
+  window.addEventListener('resize', resizeCanvas);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', resizeCanvas);
+  }
+  document.addEventListener('touchstart', () => {
+    if (AudioEngine.isEnabled()) { AudioEngine.hit(0); }
+  }, { once: true, passive: true });
+  window.addEventListener('load', () => {
+    resizeCanvas();
+    updateHud();
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(loop);
+  });
+})();
+</script>
+</body>
+</html>
